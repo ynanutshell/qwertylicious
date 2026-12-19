@@ -42,8 +42,12 @@
 	max-width: 1024px;
 	margin-left: auto;
 	margin-right: auto;
-	justify-content: center;
+	justify-content: space-between;
 	margin-bottom: calc(var(--rhythm) * 2);
+
+	&:has(div:only-child) {
+		justify-content: center;
+	}
 }
 
 .profile-tabs-row [role="tablist"] {
