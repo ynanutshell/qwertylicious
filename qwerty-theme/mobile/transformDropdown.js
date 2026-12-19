@@ -9,21 +9,39 @@
   // overflows returns true when the source's natural width is wider than the room its parent leaves for it
   function overflows(source, parent, existing) {
     const style = source.style;
-    const saved = [style.display, style.width, style.whiteSpace];
-    style.display = '';
+    const saved = [style.display, style.width, style.whiteSpace, style.position, style.visibility];
+    style.display = 'block';
+    style.position = 'absolute';
+    style.visibility = 'hidden';
     style.width = 'max-content';
     style.whiteSpace = 'nowrap';
     const natural = source.getBoundingClientRect().width;
-    [style.display, style.width, style.whiteSpace] = saved;
+    [style.display, style.width, style.whiteSpace, style.position, style.visibility] = saved;
 
-    const used = [...parent.children]
-      .filter(el => el !== source && el !== existing && el.offsetParent !== null)
-      .reduce((sum, el) => {
-        const css = getComputedStyle(el);
-        return sum + el.offsetWidth + parseFloat(css.marginLeft) + parseFloat(css.marginRight);
-      }, 0);
+    const num = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
 
-    return natural > parent.clientWidth - used;
+    const pcs = getComputedStyle(parent);
+    const isFlexOrGrid = /flex|grid/.test(pcs.display);
+    const gap = isFlexOrGrid
+      ? num(pcs.columnGap !== 'normal' ? pcs.columnGap : pcs.gap)
+      : 0;
+
+    const visible = [...parent.children].filter(el => {
+      if (el === source || el === existing) return false;
+      if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') return false;
+      const cs = getComputedStyle(el);
+      if (cs.position === 'absolute' || cs.position === 'fixed') return false;
+      return true;
+    });
+
+    const used = visible.reduce((sum, el) => {
+      const cs = getComputedStyle(el);
+      return sum + el.getBoundingClientRect().width
+                + num(cs.marginLeft) + num(cs.marginRight);
+    }, 0) + Math.max(0, visible.length) * gap;   // gap between source and each sibling
+
+    const avail = parent.clientWidth - num(pcs.paddingLeft) - num(pcs.paddingRight);
+    return natural > avail - used;
   }
 
   function transformDropdown(source, itemSelector, maxItems = MAX_ITEMS) {
